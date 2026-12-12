@@ -1,4 +1,4 @@
-package police_academy_backend;
+package com.policeacademy.backend;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
