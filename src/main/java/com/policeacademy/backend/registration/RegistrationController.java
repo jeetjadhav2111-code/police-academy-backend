@@ -3,7 +3,10 @@ package com.policeacademy.backend.registration;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -30,20 +33,29 @@ public class RegistrationController {
     }
 
     private final RegistrationRepository repository;
+    private final JdbcTemplate jdbc;
+    private final FileStorage storage;
 
-    public RegistrationController(RegistrationRepository repository) {
+    public RegistrationController(RegistrationRepository repository, JdbcTemplate jdbc, FileStorage storage) {
         this.repository = repository;
+        this.jdbc = jdbc;
+        this.storage = storage;
     }
 
-    @PostMapping("/api/registrations/existing")
+    @PostMapping(path = "/api/registrations/existing", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public Map<String, Object> register(@Valid @RequestBody Request request) {
+    public Map<String, Object> register(@Valid @RequestPart("data") Request request,
+                                        @RequestPart(value = "photo", required = false) MultipartFile photo,
+                                        @RequestPart(value = "receipt", required = false) MultipartFile receipt) {
         String pending = "PENDING_VERIFICATION";
 
         if (repository.existsByFullNameIgnoreCaseAndDateOfBirthAndMobileAndStatus(
                 request.fullName().trim(), request.dateOfBirth(), request.mobile(), pending)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Already submitted");
         }
+
+        String photoKey = storage.save(photo, false);
+        String receiptKey = storage.save(receipt, true);
 
         Registration r = new Registration();
         r.fullName = request.fullName().trim();
@@ -63,6 +75,12 @@ public class RegistrationController {
         r.status = pending;
         r.submittedAt = Instant.now();
         repository.save(r);
+
+        if (photoKey != null || receiptKey != null) {
+            jdbc.update("UPDATE existing_student_registrations "
+                    + "SET photo_key = COALESCE(?, photo_key), receipt_key = COALESCE(?, receipt_key) "
+                    + "WHERE id = ?", photoKey, receiptKey, r.id);
+        }
 
         return Map.of("id", r.id, "status", r.status);
     }
