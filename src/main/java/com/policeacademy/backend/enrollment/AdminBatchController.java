@@ -37,6 +37,11 @@ public class AdminBatchController {
     public AdminBatchController(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
+    @GetMapping("/api/admin/students")
+    public List<Map<String, Object>> students() {
+        return jdbc.queryForList(
+                "SELECT id, full_name, mobile FROM students ORDER BY full_name");
+    }
 
     @PostMapping("/api/admin/courses")
     @ResponseStatus(HttpStatus.CREATED)
