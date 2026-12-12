@@ -26,7 +26,7 @@ public class AdminRegistrationController {
 
         return jdbc.queryForList(
                 "SELECT id, full_name, mobile, email, admission_category, "
-                        + "original_admission_date, status, submitted_at "
+                        + "original_admission_date::text AS original_admission_date, status, submitted_at "
                         + "FROM existing_student_registrations "
                         + "WHERE (? = '' OR status = ?) "
                         + "AND (? = '' OR lower(full_name) LIKE ? OR mobile LIKE ? OR lower(email) LIKE ?) "
