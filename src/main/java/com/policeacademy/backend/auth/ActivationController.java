@@ -27,6 +27,8 @@ public class ActivationController {
     }
 
     private final JdbcTemplate jdbc;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.policeacademy.backend.notification.MailService mail;
     private final PasswordEncoder encoder;
 
     public ActivationController(JdbcTemplate jdbc, PasswordEncoder encoder) {
@@ -77,7 +79,9 @@ public class ActivationController {
         jdbc.update("INSERT INTO activation_tokens (user_id, token_hash, expires_at) "
                 + "VALUES (?, ?, now() + interval '48 hours')", userId, sha256(token));
 
-        System.out.println("ACTIVATION LINK (dev only): http://localhost:5173/activate?token=" + token);
+        mail.sendLink(email, "Activate your academy account",
+                "Open this link to set your password. It works once and expires in 48 hours.",
+                "/activate?token=" + token);
         return Map.of("studentId", id, "message", "Activation link created (see server console)");
     }
 

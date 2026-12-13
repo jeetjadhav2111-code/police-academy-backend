@@ -55,6 +55,8 @@ public class RegistrationCorrectionController {
     }
 
     private final JdbcTemplate jdbc;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.policeacademy.backend.notification.MailService mail;
     private final FileStorage storage;
 
     public RegistrationCorrectionController(JdbcTemplate jdbc, FileStorage storage) {
@@ -90,7 +92,11 @@ public class RegistrationCorrectionController {
                         + "VALUES (?, 'CORRECTION_REQUESTED', ?, (SELECT id FROM users WHERE lower(email) = lower(?)))",
                 id, request.remarks(), auth.getName());
 
-        log.info("CORRECTION LINK (dev only): http://localhost:5173/correction?token={}", token);
+        String studentEmail = jdbc.queryForObject(
+                "SELECT email FROM existing_student_registrations WHERE id = ?", String.class, id);
+        mail.sendLink(studentEmail, "Please correct your registration",
+                "The academy asked for a correction: " + request.remarks(),
+                "/correction?token=" + token);
         return Map.of("registrationId", id, "status", "CORRECTION_REQUESTED");
     }
 

@@ -29,6 +29,8 @@ public class AdminTeacherController {
     }
 
     private final JdbcTemplate jdbc;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.policeacademy.backend.notification.MailService mail;
 
     public AdminTeacherController(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
@@ -55,7 +57,9 @@ public class AdminTeacherController {
         jdbc.update("INSERT INTO activation_tokens (user_id, token_hash, expires_at) "
                 + "VALUES (?, ?, now() + interval '48 hours')", userId, sha256(token));
 
-        System.out.println("TEACHER ACTIVATION LINK (dev only): http://localhost:5173/activate?token=" + token);
+        mail.sendLink(email, "Your academy teacher account",
+                "Open this link to set your password. It works once and expires in 48 hours.",
+                "/activate?token=" + token);
         return Map.of("userId", userId, "message", "Teacher created (activation link in server console)");
     }
 

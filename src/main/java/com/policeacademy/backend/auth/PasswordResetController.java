@@ -22,6 +22,8 @@ public class PasswordResetController {
     }
 
     private final JdbcTemplate jdbc;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.policeacademy.backend.notification.MailService mail;
 
     public PasswordResetController(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
@@ -47,7 +49,9 @@ public class PasswordResetController {
             jdbc.update("INSERT INTO activation_tokens (user_id, token_hash, expires_at) "
                     + "VALUES (?, ?, now() + interval '30 minutes')", userId, HexFormat.of().formatHex(hash));
 
-            System.out.println("PASSWORD RESET LINK (dev only): http://localhost:5173/activate?token=" + token);
+            mail.sendLink(request.email().trim(), "Reset your academy password",
+                    "Open this link to choose a new password. It works once and expires in 30 minutes.",
+                    "/activate?token=" + token);
         }
         // Same answer either way, so nobody can find out which emails have accounts
         return Map.of("message", "If that account exists, a reset link has been created.");
