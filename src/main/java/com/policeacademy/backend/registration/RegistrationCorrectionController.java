@@ -9,10 +9,12 @@ import jakarta.validation.constraints.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
@@ -53,9 +55,11 @@ public class RegistrationCorrectionController {
     }
 
     private final JdbcTemplate jdbc;
+    private final FileStorage storage;
 
-    public RegistrationCorrectionController(JdbcTemplate jdbc) {
+    public RegistrationCorrectionController(JdbcTemplate jdbc, FileStorage storage) {
         this.jdbc = jdbc;
+        this.storage = storage;
     }
 
     @PostMapping("/api/admin/registrations/{id}/request-correction")
@@ -114,23 +118,32 @@ public class RegistrationCorrectionController {
         return result;
     }
 
-    @PostMapping("/api/public/corrections/submit")
+    @PostMapping(path = "/api/public/corrections/submit", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Transactional
-    public Map<String, Object> submit(@Valid @RequestBody CorrectionSubmit r) {
+    public Map<String, Object> submit(@Valid @RequestPart("data") CorrectionSubmit r,
+                                      @RequestPart(value = "photo", required = false) MultipartFile photo,
+                                      @RequestPart(value = "receipt", required = false) MultipartFile receipt) {
         Map<String, Object> t = validToken(r.token(), true);
         long tokenId = ((Number) t.get("id")).longValue();
         long regId = ((Number) t.get("registration_id")).longValue();
+
+        // An empty file box returns null here, and COALESCE below then keeps the old file.
+        String photoKey = storage.save(photo, false);
+        String receiptKey = storage.save(receipt, true);
 
         int updated = jdbc.update(
                 "UPDATE existing_student_registrations SET full_name = ?, date_of_birth = ?, mobile = ?, "
                         + "email = ?, address = ?, previous_student_code = ?, original_admission_date = ?, "
                         + "admission_category = ?, previous_course = ?, previous_batch = ?, enrollment_status = ?, "
-                        + "guardian_name = ?, emergency_contact = ?, declaration_accepted = TRUE, "
+                        + "guardian_name = ?, emergency_contact = ?, "
+                        + "photo_key = COALESCE(?, photo_key), receipt_key = COALESCE(?, receipt_key), "
+                        + "declaration_accepted = TRUE, "
                         + "status = 'PENDING_VERIFICATION' WHERE id = ? AND status = 'CORRECTION_REQUESTED'",
                 r.fullName().trim(), r.dateOfBirth(), r.mobile(), r.email().trim(), r.address().trim(),
                 blankToNull(r.previousStudentCode()), r.originalAdmissionDate(), r.admissionCategory(),
                 blankToNull(r.previousCourse()), blankToNull(r.previousBatch()),
-                blankToNull(r.enrollmentStatus()), blankToNull(r.guardianName()), r.emergencyContact(), regId);
+                blankToNull(r.enrollmentStatus()), blankToNull(r.guardianName()), r.emergencyContact(),
+                photoKey, receiptKey, regId);
         if (updated != 1) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Registration is not waiting for a correction");
         }
