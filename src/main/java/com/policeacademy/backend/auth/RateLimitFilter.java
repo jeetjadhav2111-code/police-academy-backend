@@ -26,12 +26,18 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private static final Rule FORGOT = new Rule("forgot", 5, 10 * 60_000L);
     private static final Rule LINKS = new Rule("links", 10, 10 * 60_000L);
     private static final Rule REGISTER = new Rule("register", 10, 10 * 60_000L);
+    private static final Rule SITE_READ = new Rule("siteread", 120, 60_000L);
+    private static final Rule INQUIRY = new Rule("inquiry", 5, 60 * 60_000L);
 
     private final Map<String, Deque<Long>> hits = new ConcurrentHashMap<>();
 
-    private Rule ruleFor(String path) {
+    private Rule ruleFor(String path, String method) {
         if (path.equals("/api/public/login")) return LOGIN;
         if (path.equals("/api/public/forgot-password")) return FORGOT;
+        if ((path.equals("/api/public/syllabus") || path.equals("/api/public/gallery")
+                || path.equals("/api/gallery")) && "GET".equals(method)) return SITE_READ;
+        if ((path.equals("/api/inquiries") || path.equals("/api/public/inquiries"))
+                && "POST".equals(method)) return INQUIRY;
         if (path.startsWith("/api/public/")) return LINKS;
         if (path.startsWith("/api/registrations/")) return REGISTER;
         return null;
@@ -40,7 +46,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
             throws ServletException, IOException {
-        Rule rule = ruleFor(req.getRequestURI());
+        Rule rule = ruleFor(req.getRequestURI(), req.getMethod());
         if (rule == null || "OPTIONS".equals(req.getMethod())) {
             chain.doFilter(req, res);
             return;
@@ -74,7 +80,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             hits.entrySet().removeIf(e -> {
                 synchronized (e.getValue()) {
                     Deque<Long> d = e.getValue();
-                    return d.isEmpty() || now - d.peekLast() > 10 * 60_000L;
+                    return d.isEmpty() || now - d.peekLast() > 60 * 60_000L;
                 }
             });
         }

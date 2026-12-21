@@ -3,6 +3,7 @@ package com.policeacademy.backend.auth;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -26,7 +27,8 @@ public class SecurityConfig {
         // Only public pages work without a security token.
         RequestMatcher noTokenNeeded = request -> {
             String path = request.getRequestURI();
-            return path.startsWith("/api/public/") || path.startsWith("/api/registrations/");
+            return path.startsWith("/api/public/") || path.startsWith("/api/registrations/")
+                    || (HttpMethod.POST.matches(request.getMethod()) && path.equals("/api/inquiries"));
         };
 
         CsrfTokenRequestAttributeHandler csrfHandler = new CsrfTokenRequestAttributeHandler();
@@ -38,7 +40,13 @@ public class SecurityConfig {
                         .csrfTokenRequestHandler(csrfHandler)
                         .ignoringRequestMatchers(noTokenNeeded))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/health", "/error", "/api/registrations/**", "/api/public/**").permitAll()
+                        .requestMatchers("/", "/index.html", "/styles.css", "/app.js", "/favicon.ico").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/inquiries").permitAll()
+                        .requestMatchers("/api/inquiries", "/api/inquiries/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/gallery").permitAll()
+                        .requestMatchers("/api/gallery", "/api/gallery/**").hasRole("ADMIN")
+                        .requestMatchers("/api/contact-info", "/api/health", "/api/csrf", "/error",
+                                "/api/registrations/**", "/api/public/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/teacher/**").hasRole("TEACHER")
                         .requestMatchers("/api/student/**").hasRole("STUDENT")
